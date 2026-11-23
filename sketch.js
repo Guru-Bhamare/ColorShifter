@@ -70,6 +70,8 @@ const update = function (world) {
     pr.move(world.particles);
 }
 
+console.log("Hello");
+
 const tearDown = function () {
     return r.CloseWindow();
 }
