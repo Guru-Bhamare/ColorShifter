@@ -1,31 +1,24 @@
-const r = require('raylib');
-const g = require('./geometry');
 const p = require('./player');
+const r = require('raylib');
 const e = require('./enemy');
 const b = require('./bullet');
-const pr = require('./particles')
+const pr = require('./particles');
+const { player, screen } = require('./config');
 
 const setup = function () {
 
-    const screen = {
-        WIDTH: 1920,
-        HEIGHT: 1080,
-        FPS: 60,
-        Title: "Color Shifter",
-    }
-
-    const playerConfig = p.getPlayerDetails(screen);
-    const enemies = e.getEnemies(screen, 20);
-    const bulletConfig = b.getBulletDetails();
+    const bullets = [];
+    const enemies = [];
     const particles = [];
 
     const game = {
-        timer: 0
-    }
+        timer: 0,
+        autoFire: true,
+    };
 
     const pallete = {
         bg: { r: 14, g: 16, b: 32, a: 255 },
-    }
+    };
 
     r.SetTraceLogLevel(r.LOG_NONE);
     r.SetConfigFlags(r.FLAG_WINDOW_HIGHDPI);
@@ -33,48 +26,59 @@ const setup = function () {
     r.SetMousePosition(screen.WIDTH / 2, screen.HEIGHT / 2);
     r.SetTargetFPS(screen.FPS);
 
-    return { screen, player: playerConfig, enemies, bullets: bulletConfig, game, pallete, particles };
-}
-
+    return { enemies, bullets, game, pallete, particles };
+};
 
 const running = function () {
     return !r.WindowShouldClose();
-}
+};
 
 const draw = function (world) {
+    r.BeginDrawing();
     r.ClearBackground(world.pallete.bg);
 
-    p.draw(world.player);
-    e.draw(world.enemies);
-    b.draw(world.bullets.currentBullets);
-    pr.draw(world.particles);
+    p.draw(player);
+    e.drawEnemies(world.enemies);
+    b.drawBullets(world.bullets);
+    pr.drawParicles(world.particles);
 
     r.EndDrawing();
-}
+};
 
 const update = function (world) {
-    const { currentBullets } = world.bullets;
 
-    p.move(world.player);
-    e.move(world.player, world.enemies);
+    p.move(player);
+    e.moveEnemies(player, world.enemies);
 
+    if (r.IsKeyPressed(r.KEY_SPACE)) {
+        world.game.autoFire = !world.game.autoFire;
+    }
 
-    if (world.game.timer === 30) {
-        b.fire(world.player, world.enemies, currentBullets)
-        world.game.timer = 0;
+    if (world.game.timer % 10 === 0) {
+        const enemy = e.createRandomEnemy(screen);
+        world.enemies.push(enemy);
     };
 
-    b.move(world.enemies, currentBullets, world.particles);
+    if (world.game.autoFire) {
+        if (world.game.timer % 10 === 0) {
+            b.createBullet(player, world.enemies, world.bullets);
+        };
+    }
+
+    if (world.game.timer % 50 === 0) {
+        e.changeEnemiesColor(world.enemies);
+    };
+
+    b.updateBullets(world.enemies, world.bullets, world.particles);
     world.game.timer++;
 
-    pr.move(world.particles);
-}
+    pr.updateParticles(world.particles);
 
-console.log("Hello");
+};
 
 const tearDown = function () {
     return r.CloseWindow();
-}
+};
 
 module.exports = {
     setup,
@@ -82,4 +86,4 @@ module.exports = {
     draw,
     update,
     tearDown,
-}           
+};           

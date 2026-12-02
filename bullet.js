@@ -1,40 +1,35 @@
-const g = require('./geometry')
-const r = require('raylib')
-const p = require('./particles')
+const g = require('./geometry');
+const r = require('raylib');
+const p = require('./particles');
+const { bulletConfig } = require('./config');
+const { radius, outerBorderRadius, speed } = bulletConfig;
 
-const getBulletDetails = function () {
-    const bullets = {
-        currentBullets: [],
-        radius: 3,
+const drawBullet = function (bullet) {
+    const { lightBlueGlowCenter, lightBlueGlowMain, lightBlueGlowSide } = bullet.pallete;
+    const { x, y } = { ...bullet.origin };
+    r.DrawCircleGradient(x, y, outerBorderRadius, lightBlueGlowCenter, lightBlueGlowSide);
+    r.DrawCircle(x, y, radius, lightBlueGlowMain);
+};
 
-        pallete: {
-            lightBlueGlowCenter: { r: 100, g: 181, b: 246, a: 150 },
-            lightBlueGlowSide: { r: 100, g: 181, b: 246, a: 0 },
-            lightBlueGlowMain: { r: 100, g: 181, b: 246, a: 255 },
-        }
-    }
-    return bullets;
-}
-
-const draw = function (bullets) {
+const drawBullets = function (bullets) {
     for (const bullet of bullets) {
-        const { pallete: { lightBlueGlowCenter, lightBlueGlowMain, lightBlueGlowSide } } = getBulletDetails();
-        const { x, y } = bullet.origin;
-        r.DrawCircleGradient(x, y, 5, lightBlueGlowCenter, lightBlueGlowSide)
-        r.DrawCircle(x, y, 3, lightBlueGlowMain);
+        drawBullet(bullet);
     }
-}
+};
 
-const move = function (enemies, bullets, particles) {
+const updateBullet = function (bullets, i) {
+    const { destination, origin } = bullets[i];
+    if (g.moveToDestination(destination, origin, speed)) {
+        bullets.splice(i, 1);
+    };
+};
+
+const updateBullets = function (enemies, bullets, particles) {
     for (let i = 0; i < bullets.length; i++) {
-        const { destination, origin } = bullets[i];
-        if (g.moveToDestination(destination, origin, 15)) {
-            bullets.splice(i, 1);
-        }
+        updateBullet(bullets, i);
+        handleBulletEnemyCollision(enemies, bullets, particles);
     }
-    isEnemyShooted(enemies, bullets, particles);
-
-}
+};
 
 const getClosestEnemy = function (player, enemies) {
     let closestDistance = Infinity;
@@ -48,32 +43,40 @@ const getClosestEnemy = function (player, enemies) {
         }
     }
     return closestEnemy;
-}
+};
 
-const fire = function (player, enemies, bullets) {
+const createBullet = function (player, enemies, bullets) {
     const closestEnemy = getClosestEnemy(player, enemies, bullets);
     if (!closestEnemy) return;
-    bullets.push({ destination: { ...closestEnemy.position }, origin: { ...player.position } });
-}
 
-const isEnemyShooted = function (enemies, bullets, particles) {
-    for (let i = 0; i < bullets.length; i++) {
-        for (let j = 0; j < enemies.length; j++) {
-            if (g.checkCollision({ position: bullets[i].origin, radius: 3 }, enemies[j])) {
-                p.createMultipleParticles(bullets[i].origin, particles);
-                bullets.splice(i, 1);
-                enemies.splice(j, 1);
+    bullets.push({
+        destination: { ...closestEnemy.position },
+        origin: { ...player.position },
+        ...bulletConfig,
+    });
+};
+
+const handleBulletEnemyCollision = function (enemies, bullets, particles) {
+    for (let bulletIdx = 0; bulletIdx < bullets.length; bulletIdx++) {
+        for (let enemyIdx = 0; enemyIdx < enemies.length; enemyIdx++) {
+
+            if (g.checkCollision(
+                { position: bullets[bulletIdx].origin, radius: bullets[bulletIdx].radius },
+                enemies[enemyIdx])) {
+
+                p.createMultipleParticles(bullets[bulletIdx].origin, particles, enemies[enemyIdx]);
+                bullets.splice(bulletIdx, 1);
+                enemies.splice(enemyIdx, 1);
                 break;
             }
         }
     }
-}
+};
 
 module.exports = {
-    fire,
-    getBulletDetails,
-    move,
-    draw,
-    isEnemyShooted,
+    createBullet,
+    updateBullets,
+    drawBullets,
+    isEnemyShooted: handleBulletEnemyCollision,
 }
 

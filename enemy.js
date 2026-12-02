@@ -1,98 +1,107 @@
 const g = require('./geometry')
-const r = require('raylib')
+const r = require('raylib');
+const { random } = require('./math');
+const { probabilities, palletes, enemyConfig } = require('./config')
 
-const chooseRandomXorY = function () {
-    const keys = ['x', 'y'];
-    return keys[Math.round((keys.length - 1) * Math.random())];
+const copyObject = function (pallete) {
+    return {
+        glowCenter: { ...pallete.glowCenter },
+        glowSide: { ...pallete.glowSide },
+        glowMain: { ...pallete.glowMain }
+    }
 }
 
-const getRandomXAndY = function ({ WIDTH, HEIGHT }) {
+const chooseRandomKey = function (keys) {
+    return keys[random((keys.length - 1))];
+}
 
-    const x = [0, WIDTH][Math.round(Math.random())];
-    const y = [0, HEIGHT][Math.round(Math.random())];
+const chooseBasedOnProbability = function (keys, probabilities, randomNumber) {
+    let cumulative = 0;
+    for (let i = 0; i < probabilities.length; i++) {
+        cumulative += probabilities[i];
+        if (cumulative > randomNumber) {
+            return keys[i];
+        }
+    }
+}
+
+const chooseWeightedKey = function (keys) {
+    const randomNumber = Math.random();
+    return chooseBasedOnProbability(keys, probabilities, randomNumber)
+}
+
+const generateRandomEdgeCoordinate = function ({ WIDTH, HEIGHT }) {
+    const x = [0, WIDTH][random(1)];
+    const y = [0, HEIGHT][random(1)];
     const coordinates = {
         x,
         y,
     }
-
-    const selectedKey = chooseRandomXorY();
-    console.log(selectedKey);
-    console.log(WIDTH, HEIGHT)
-    coordinates[selectedKey] = Math.round(Math.random() * (selectedKey === 'x' ? WIDTH : HEIGHT));
-
-    console.log(coordinates);
+    const keys = Object.keys(coordinates);
+    const selectedKey = chooseRandomKey(keys);
+    const selectedDimesion = selectedKey === 'x' ? WIDTH : HEIGHT;
+    coordinates[selectedKey] = random(selectedDimesion);
     return coordinates;
 }
 
-
-const random = function (min, max) {
-    return Math.floor((Math.random() * (max - min + 1)) + min)
-}
-
-const getRandomOutOfBound = function (axis, height, width) {
-    const max = axis === "H" ? width : height;
-    return Math.random() < 0.5 ? -1 : max;
-}
-
-// const getParticlePos = function (width, height) {
-//     const axis = Math.random() < 0.5 ? "W" : "H"
-//     const generateOnX = axis === "W"
-
-//     const within = generateOnX ? width : height;
-
-//     const d = random(0, within);
-//     const d2 = getRandomOutOfBound(axis, height, width);
-
-//     return { x: generateOnX ? d : d2, y: generateOnX ? d2 : d }
-// }
-
-const getEnemy = function (position) {
+const createEnemy = function (position, pallete) {
     const enemy = {
-        radius: 7,
-        outerBorderRadius: 15,
+        ...enemyConfig,
         position,
-        speed: 3,
-
-        pallete: {
-            redGlowCenter: { r: 226, g: 75, b: 74, a: 150 },
-            redGlowSide: { r: 226, g: 75, b: 74, a: 0 },
-            redGlowMain: { r: 226, g: 75, b: 74, a: 255 },
-        }
+        pallete: copyObject(pallete),
     }
     return enemy;
 }
 
-const getEnemies = function ({ WIDTH, HEIGHT }, noOfEnemies) {
-    const enemies = [];
-    for (let i = 0; i < noOfEnemies; i++) {
-        const position = getRandomXAndY({ WIDTH, HEIGHT });
-        enemies.push(getEnemy(position));
-    }
-    return enemies;
+const createRandomEnemy = function ({ WIDTH, HEIGHT }) {
+    const position = generateRandomEdgeCoordinate({ WIDTH, HEIGHT });
+    const weightedKey = chooseWeightedKey(Object.keys(palletes));
+    const selectedPallete = palletes[weightedKey];
+
+    return createEnemy(position, selectedPallete)
 }
 
-const draw = function (enemies) {
+const drawEnemy = function (x, y, enemy) {
+    const { glowCenter, glowSide, glowMain } = enemy.pallete;
+    const { radius, outerBorderRadius } = enemy;
+    r.DrawCircleGradient(x, y, outerBorderRadius, glowCenter, glowSide)
+    r.DrawCircle(x, y, radius, glowMain);
+}
+
+const drawEnemies = function (enemies) {
     for (const enemy of enemies) {
         const { x, y } = enemy.position;
-        const { redGlowCenter, redGlowSide, redGlowMain } = enemy.pallete;
-        const { radius, outerBorderRadius } = enemy;
-
-        r.DrawCircleGradient(x, y, outerBorderRadius, redGlowCenter, redGlowSide)
-        r.DrawCircle(x, y, radius, redGlowMain);
+        drawEnemy(x, y, enemy);
     }
 }
 
-const move = function (player, enemies) {
+const moveEnemy = function (destination, enemy) {
+    const { position: enemyPosition, speed: enemySpeed } = enemy;
+    g.moveToDestination(destination, enemyPosition, enemySpeed)
+}
+
+const moveEnemies = function (player, enemies) {
     for (const enemy of enemies) {
-        const { position: enemyPosition, speed: enemySpeed } = enemy;
-        g.moveToDestination(player.position, enemyPosition, enemySpeed);
+        moveEnemy(player.position, enemy)
+    }
+}
+
+const changeEnemyColor = function (enemy, pallete) {
+    enemy.pallete = pallete;
+}
+
+const changeEnemiesColor = function (enemies) {
+    for (const enemy of enemies) {
+        const weightedKey = chooseWeightedKey(Object.keys(palletes));
+        const pallete = copyObject(palletes[weightedKey]);
+        changeEnemyColor(enemy, pallete);
     }
 }
 
 module.exports = {
-    getEnemyDetails: getEnemy,
-    getEnemies,
-    draw,
-    move,
-    getEnemy,
+    drawEnemies,
+    moveEnemies,
+    createRandomEnemy,
+    changeEnemiesColor,
+    chooseBasedOnProbabilities: chooseBasedOnProbability,
 }       
